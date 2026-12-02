@@ -21,6 +21,29 @@ from pac_opsd.analysis.gates import (
 from pac_opsd.config import load_config
 
 
+def _paired_mcq_sample(
+    rng: np.random.Generator,
+    base_mcq: List[int],
+    target_acc: float,
+    base_flip_rate: float = 0.015,
+) -> List[int]:
+    """Simulate a realistic paired 500-MCQ outcome correlated with base_mcq."""
+    arr = np.asarray(base_mcq, dtype=int).copy()
+    n = len(arr)
+    flip_mask = rng.random(n) < base_flip_rate
+    arr[flip_mask] = 1 - arr[flip_mask]
+    diff_count = int(round(target_acc * n)) - int(arr.sum())
+    if diff_count > 0:
+        wrong_idx = np.flatnonzero(arr == 0)
+        choose = rng.choice(wrong_idx, size=min(diff_count, len(wrong_idx)), replace=False)
+        arr[choose] = 1
+    elif diff_count < 0:
+        right_idx = np.flatnonzero(arr == 1)
+        choose = rng.choice(right_idx, size=min(-diff_count, len(right_idx)), replace=False)
+        arr[choose] = 0
+    return arr.tolist()
+
+
 def _make_synthetic_arm(
     rng: np.random.Generator,
     steps: List[int],
@@ -28,6 +51,7 @@ def _make_synthetic_arm(
     vol_entities: List[str],
     r4_routes: Dict[str, str],
     out_entities: List[str],
+    base_mcq: List[int],
     r_proc_curve: List[float],
     nl_curve: List[float],
     k1_curve: List[float],
@@ -56,7 +80,7 @@ def _make_synthetic_arm(
             per_ent_lam[e] = float(lambda_curve[idx] + shift + rng.normal(0, 0.15))
 
         per_ent_out = {e: float(out_slope + rng.normal(0, 0.08)) for e in out_entities}
-        mcq_vec = (rng.random(500) < mcq_acc).astype(int).tolist()
+        mcq_vec = _paired_mcq_sample(rng, base_mcq, target_acc=mcq_acc)
 
         ckpts[str(s)] = {
             "r_proc": float(np.mean(list(per_ent_r.values()))),
@@ -108,7 +132,7 @@ def main() -> None:
     }
 
     r1 = _make_synthetic_arm(
-        rng, steps, entities, vol_entities, r4_routes, out_entities,
+        rng, steps, entities, vol_entities, r4_routes, out_entities, base_mcq,
         r_proc_curve=[0.35, 0.55, 0.72, 0.84, 0.90, 0.92],
         nl_curve=[0.88, 0.80, 0.70, 0.60, 0.50, 0.45],
         k1_curve=[0.78, 0.70, 0.62, 0.52, 0.44, 0.38],
@@ -117,7 +141,7 @@ def main() -> None:
         mcq_acc=0.71, out_slope=0.95,
     )
     r2 = _make_synthetic_arm(
-        rng, steps, entities, vol_entities, r4_routes, out_entities,
+        rng, steps, entities, vol_entities, r4_routes, out_entities, base_mcq,
         r_proc_curve=[0.45, 0.68, 0.83, 0.91, 0.94, 0.95],
         nl_curve=[0.84, 0.72, 0.58, 0.48, 0.40, 0.36],
         k1_curve=[0.74, 0.64, 0.50, 0.42, 0.35, 0.30],
@@ -126,7 +150,7 @@ def main() -> None:
         mcq_acc=0.70, out_slope=0.90,
     )
     r3 = _make_synthetic_arm(
-        rng, steps, entities, vol_entities, r4_routes, out_entities,
+        rng, steps, entities, vol_entities, r4_routes, out_entities, base_mcq,
         r_proc_curve=[0.40, 0.62, 0.78, 0.87, 0.92, 0.94],
         nl_curve=[0.91, 0.90, 0.89, 0.88, 0.87, 0.86],
         k1_curve=[0.80, 0.79, 0.78, 0.77, 0.76, 0.75],
@@ -135,7 +159,7 @@ def main() -> None:
         mcq_acc=0.72, out_slope=1.12,
     )
     r4 = _make_synthetic_arm(
-        rng, steps, entities, vol_entities, r4_routes, out_entities,
+        rng, steps, entities, vol_entities, r4_routes, out_entities, base_mcq,
         r_proc_curve=[0.38, 0.60, 0.76, 0.85, 0.90, 0.91],
         nl_curve=[0.88, 0.82, 0.78, 0.74, 0.70, 0.68],
         k1_curve=[0.76, 0.72, 0.68, 0.64, 0.60, 0.58],
@@ -144,7 +168,7 @@ def main() -> None:
         mcq_acc=0.71, out_slope=1.05,
     )
     r5 = _make_synthetic_arm(
-        rng, steps, entities, vol_entities, r4_routes, out_entities,
+        rng, steps, entities, vol_entities, r4_routes, out_entities, base_mcq,
         r_proc_curve=[0.42, 0.64, 0.81, 0.88, 0.92, 0.93],
         nl_curve=[0.90, 0.89, 0.88, 0.87, 0.86, 0.85],
         k1_curve=[0.79, 0.78, 0.77, 0.76, 0.75, 0.74],
@@ -153,7 +177,7 @@ def main() -> None:
         mcq_acc=0.66, out_slope=1.08,
     )
     r6 = _make_synthetic_arm(
-        rng, steps, entities, vol_entities, r4_routes, out_entities,
+        rng, steps, entities, vol_entities, r4_routes, out_entities, base_mcq,
         r_proc_curve=[0.50, 0.74, 0.86, 0.91, 0.94, 0.95],
         nl_curve=[0.92, 0.91, 0.90, 0.89, 0.88, 0.88],
         k1_curve=[0.81, 0.80, 0.79, 0.78, 0.77, 0.76],
