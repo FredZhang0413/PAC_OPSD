@@ -1,0 +1,59 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "1. Generate 2x2 Pilot Dataset",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/generate_data.py",
+            "args": ["--config", "configs/pilot_v3.yaml"],
+            "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src"}
+        },
+        {
+            "name": "2. Dry-Run Pre-Registered Gates (Freeze Check)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/run_gates_dryrun.py",
+            "args": ["--config", "configs/pilot_v3.yaml"],
+            "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src"}
+        },
+        {
+            "name": "3. Run Check 0 (Base Model Screening)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/run_check0.py",
+            "args": ["--config", "configs/pilot_v3.yaml"],
+            "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src"}
+        },
+        {
+            "name": "4. Run Tier 1 Arm R1 (Naive-OPSD lr=3e-5)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/run_arm.py",
+            "args": ["--config", "configs/pilot_v3.yaml", "--arm", "R1", "--seed", "42"],
+            "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src"}
+        },
+        {
+            "name": "5. Run Tier 1 Arm R3 (Oracle-Route M1-only)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/run_arm.py",
+            "args": ["--config", "configs/pilot_v3.yaml", "--arm", "R3", "--seed", "42"],
+            "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src"}
+        },
+        {
+            "name": "6. Evaluate Official Gates from Outputs",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/evaluate_gates.py",
+            "args": ["--config", "configs/pilot_v3.yaml", "--outputs-dir", "outputs"],
+            "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src"}
+        }
+    ]
+}

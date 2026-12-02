@@ -1,0 +1,30 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Experiment outputs, checkpoints, and caches
+outputs/
+checkpoints/
+data/generated/
+wandb/
+*.pt
+*.bin
+*.safetensors
+
+# IDE and OS files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/

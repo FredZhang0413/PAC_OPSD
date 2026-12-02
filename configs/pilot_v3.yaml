@@ -1,0 +1,140 @@
+# PAC-OPSD Pilot Configuration (Runbook v3 Pre-Registered Final)
+project:
+  name: "pac-opsd-pilot-v3"
+  data_dir: "data/generated"
+  outputs_dir: "outputs"
+  master_seed: 20261201
+
+model:
+  candidate_backbones:
+    - "Qwen/Qwen2.5-3B-Instruct"
+    - "meta-llama/Llama-3.2-3B-Instruct"
+  selected_backbone: "Qwen/Qwen2.5-3B-Instruct"
+  torch_dtype: "bfloat16"
+  lora_r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  # Plasticity-aware placement: MLP + attention V/O projections (Q/K frozen)
+  lora_target_modules:
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  ema_mu: 0.99
+  fallback_lora_r: 64
+  fallback_lr: 2.0e-4
+
+data:
+  # 2x2 de-confounded entity structure: 16 narrow-stable + 48 narrow-volatile (24 swap, 24 novel)
+  num_stable_entities: 16
+  num_volatile_swap_entities: 24
+  num_volatile_novel_entities: 24
+  stage1_train_size: 1280
+  probes_per_entity: 5          # Strictly <= 6 probes per entity (48 * 5 = 240 volatile probes)
+  eval_monitor_prompts: 64      # Fixed 64 prompts (16 per 2x2 cell) for free diagnostic logging
+  p_reg_size: 64                # Disjoint synthetic glyph domain for M3 training
+  p_eval_out_entities: 40       # Disjoint synthetic phonetic domain for held-out gamma evaluation
+  p_eval_out_probes_per_entity: 3
+  mcq_eval_size: 500            # 500-item log-prob MCQ benchmark for general drift check
+  mcq_hf_dataset: "allenai/ai2_arc"
+  mcq_hf_subset: "ARC-Challenge"
+
+training:
+  total_steps: 800
+  batch_size: 16
+  grad_accum_steps: 1
+  warmup_steps: 15              # Strictly <= 20 so checkpoint step=25 is past warmup
+  max_new_tokens: 128
+  rollout_temperature: 0.7
+  rollout_top_p: 0.95
+  max_grad_norm: 1.0
+  weight_decay: 0.01
+  checkpoint_steps: [25, 50, 100, 200, 400, 800]
+  # KL computation mode: "chunked_full" (80GB GPU) or "topk" (24GB GPU)
+  kl_mode: "chunked_full"
+  kl_chunk_tokens: 16
+  kl_topk: 32
+  # Module 2 (Routed-Gain) hyperparameters
+  m2_w0: 0.2
+  m2_wmax: 3.0
+  # Module 3 (One-sided Counterfactual Equivariance) hyperparameters
+  m3_margin: 0.05
+  m3_lambda_cf: 1.0
+  m3_lambda_irr: 0.5
+  m3_probe_batch_size: 8
+
+arms:
+  R1:
+    type: "opsd"
+    routing: "naive"
+    lr: 3.0e-5
+    use_m2: false
+    use_m3: false
+  R2:
+    type: "opsd"
+    routing: "naive"
+    lr: 1.0e-4
+    use_m2: false
+    use_m3: false
+  R2_fallback:
+    type: "opsd"
+    routing: "naive"
+    lr: 2.0e-4
+    lora_r: 64
+    use_m2: false
+    use_m3: false
+  R3:
+    type: "opsd"
+    routing: "oracle"
+    lr: 1.0e-4
+    use_m2: false
+    use_m3: false
+  R4:
+    type: "opsd"
+    routing: "stratified_random"
+    lr: 1.0e-4
+    use_m2: false
+    use_m3: false
+  R5:
+    type: "sft"
+    routing: "oracle"
+    lr: 1.0e-4
+  R6:
+    type: "opsd"
+    routing: "oracle"
+    lr: 1.0e-4
+    use_m2: true
+    use_m3: false
+  R8:
+    type: "opsd"
+    routing: "oracle"
+    lr: 1.0e-4
+    use_m2: false
+    use_m3: true
+
+eval:
+  conflict_k_grid: [0, 1, 2, 4, 8]
+  eval_batch_size: 16
+  override_alpha: 0.80          # Threshold probability for first-passage k*
+  min_errors_for_stub: 20
+
+gates:
+  r_proc_star: 0.80
+  acc_map_zero_min: 0.90
+  gate1_nl_drop_pp: 15.0
+  gate1_ci_lo_pp: 5.0
+  gate1_stub_min: 0.60
+  gate1_spearman_min: 0.80
+  gate3_pass_delta_pp: 15.0
+  gate3_pass_ci_lo_pp: 5.0
+  gate3_gray_delta_pp: 10.0
+  gate3_gen_ci_lo_pp: -3.0
+  leakage_high_threshold: 0.50
+  tost_cf_bound_pp: 5.0
+  tost_gen_bound_pp: 2.0
+  m2_step_reduction_min: 0.25
+  m2_pareto_gain_pp: 5.0
+  m3_gamma_trigger: 0.80
+  bootstrap_resamples: 2000
+  bootstrap_seed: 777
